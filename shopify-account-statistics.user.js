@@ -1968,11 +1968,8 @@
     }
   }
 }`;
-
     async function syncMissingOrderDetails(forceKey = null, forceRun = false) {
         if (isSyncingDetails || userStoppedSync || isAutoLoadingAll) return;
-        // BLOQUEO STRICTO: En la lista de órdenes, JAMÁS pedir detalles mientras falten páginas por cargar al DOM
-        if (!isOrderDetailPage && (getPaginationButton() || hasMorePagesDetected)) return;
         const ordersMap = getStoredOrders();
         const orderKeys = Object.keys(ordersMap);
 
