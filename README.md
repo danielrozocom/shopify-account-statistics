@@ -1,7 +1,7 @@
 # 📊 Shopify Account Order Statistics & Analytics
 
 [![Instalar con Tampermonkey](https://img.shields.io/badge/Instalar_con-Tampermonkey-00A88F?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/danielrozocom/shopify-account-statistics/main/shopify-account-statistics.user.js)
-[![Versión](https://img.shields.io/badge/versión-5.0-purple?style=for-the-badge)](file:///c:/Users/Daniel%20Rozo/Documents/Shopify%20Account%20Statistics/shopify-account-statistics.user.js)
+[![Versión](https://img.shields.io/badge/versión-5.1-purple?style=for-the-badge)](file:///c:/Users/Daniel%20Rozo/Documents/Shopify%20Account%20Statistics/shopify-account-statistics.user.js)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-blue?style=for-the-badge)](LICENSE)
 
 Un Userscript avanzado para **Tampermonkey** que añade un panel completo de estadísticas, análisis financiero, fechas exactas, desglose de descuentos y filtros a la sección de historial de pedidos de cualquier cuenta de **Shopify** (`/account/orders`).
@@ -31,6 +31,9 @@ Un Userscript avanzado para **Tampermonkey** que añade un panel completo de est
 - **Sin Descuento**: Subtotal original bruto que se habría pagado sin promociones.
 - **Total Ahorrado 🎉**: Dinero ahorrado gracias a cupones y códigos promocionales.
 - **Promedio por Orden**: Valor promedio gastado por cada compra.
+
+### 🛍️ Enlaces a Productos en Detalle del Pedido
+- En la página de detalle individual del pedido (`/account/orders/:id`), al hacer clic sobre el nombre del producto (si tiene URL online disponible), este se abre directamente en una **nueva pestaña** (`target="_blank"`), con soporte para visualización de variantes e icono identificador.
 
 ### 📅 Fechas Inline en Cada Tarjeta
 - Muestra la fecha y hora exacta de cada pedido (`15/AGO/2026 - 12:26 p.m.`) directamente en el subtítulo del pedido (`#CJ937357 · $ 24.800,00 COP · 15/AGO/2026 - 12:26 p.m.`), sin emojis redundantes ni columnas laterales que desfasen el diseño.

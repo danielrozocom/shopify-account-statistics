@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    http://tampermonkey.net/
-// @version      5.0
+// @version      5.1
 // @description  Muestra todas las estadísticas, métricas y fechas exactas en las tarjetas de pedidos de Shopify.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -1905,7 +1905,7 @@
         }
       }`;
 
-    const ORDER_DETAILS_QUERY = `query OrderDetails($orderId: ID!) {
+    const ORDER_DETAILS_QUERY = `query OrderDetails($orderId: ID!, $lineItemsFirst: Int! = 250) {
   order(id: $orderId) {
     id
     name
@@ -1924,6 +1924,38 @@
       }
     }
     ${TRANSACTIONS_FRAGMENT}
+    lineItems: lineItemContainers {
+      ... on RemainingLineItemContainer {
+        id
+        lineItems(first: $lineItemsFirst) {
+          nodes {
+            id
+            lineItem {
+              id
+              presentmentName
+              title
+              presentmentTitle
+              variantTitle
+              variantOptions { name value }
+              quantity
+              onlineStoreUrl
+              currentTotalPrice: totalPriceWithDiscounts { amount currencyCode }
+              totalPriceBeforeDiscounts: totalPriceBeforeDiscounts { amount currencyCode }
+              discountAllocations {
+                allocatedAmount { amount currencyCode }
+                discountApplication {
+                  ... on AutomaticDiscountApplication { title }
+                  ... on DiscountCodeApplication { code }
+                  ... on ManualDiscountApplication { title }
+                }
+              }
+              discountInformation { title discountValue { amount currencyCode } }
+              image { url altText }
+            }
+          }
+        }
+      }
+    }
   }
 }`;
 
@@ -2058,7 +2090,8 @@
                         body: JSON.stringify({
                             operationName: 'OrderDetails',
                             variables: {
-                                orderId: item.gid
+                                orderId: item.gid,
+                                lineItemsFirst: 250
                             },
                             query: ORDER_DETAILS_QUERY
                         })
@@ -2702,7 +2735,7 @@
         } else if (!detailPageForcedRefresh) {
             detailPageForcedRefresh = true;
             const isFullyVerified = !!(order.detailFetched || order.verifiedNoDiscount);
-            if (!isFullyVerified) {
+            if (!isFullyVerified || !order.items || order.items.length === 0) {
                 forceSyncCurrentOrder(orderName);
             }
         }
@@ -2732,6 +2765,89 @@
         }
 
         injectDetailNote(order);
+        injectOrderDetailProductLinks(order);
+    }
+
+    function injectOrderDetailProductLinks(order) {
+        if (!isOrderDetailPage || !order || !Array.isArray(order.items) || order.items.length === 0) return;
+
+        const itemsWithUrl = order.items.filter(item => item && item.url && typeof item.url === 'string' && item.url.trim().length > 0);
+        if (itemsWithUrl.length === 0) return;
+
+        const normalize = (str) => String(str || '').replace(/\s+/g, ' ').trim().toLowerCase();
+
+        // 1. Actualizar enlaces <a> existentes que coincidan exactamente con el nombre de un producto
+        const existingLinks = document.querySelectorAll('a:not([id^="shopify-"]):not([class*="shopify-nav"]):not([class*="shopify-stat"])');
+        existingLinks.forEach(a => {
+            const linkText = normalize(a.textContent);
+            if (!linkText) return;
+            const matchedItem = itemsWithUrl.find(it => normalize(it.title) === linkText);
+            if (matchedItem) {
+                a.href = matchedItem.url;
+                a.target = '_blank';
+                a.rel = 'noopener noreferrer';
+                a.setAttribute('data-shopify-product-link', 'true');
+                a.style.cursor = 'pointer';
+                a.style.color = 'inherit';
+                a.style.textDecoration = 'none';
+                a.onmouseover = function () { this.style.textDecoration = 'underline'; };
+                a.onmouseout = function () { this.style.textDecoration = 'none'; };
+                a.addEventListener('click', (e) => { e.stopPropagation(); });
+            }
+        });
+
+        // 2. Localizar únicamente el nodo de texto más profundo que contenga el nombre exacto del producto
+        const ignoredIds = ['shopify-top-analytics-panel', 'shopify-nav-floating-container', 'shopify-analytics-modal', 'shopify-clear-dialog', 'shopify-order-detail-summary', 'shopify-detail-note-row', 'shopify-detail-info'];
+        const candidates = document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, strong, b, td, div');
+
+        candidates.forEach(el => {
+            if (ignoredIds.some(id => el.closest('#' + id))) return;
+            if (el.getAttribute('data-shopify-product-link') === 'true' || el.closest('a[data-shopify-product-link="true"]')) return;
+            if (el.querySelector('a')) return;
+
+            const elText = normalize(el.textContent);
+            if (!elText) return;
+
+            // Coincidencia EXACTA con el título del producto
+            const matchedItem = itemsWithUrl.find(it => normalize(it.title) === elText);
+            if (!matchedItem) return;
+
+            // Si algún elemento hijo también tiene exactamente el mismo texto, dejamos que se procese el hijo (el nodo más profundo)
+            const hasMatchingChild = Array.from(el.children).some(child => normalize(child.textContent) === elText);
+            if (hasMatchingChild) return;
+
+            if (el.tagName.toLowerCase() === 'a') {
+                el.href = matchedItem.url;
+                el.target = '_blank';
+                el.rel = 'noopener noreferrer';
+                el.setAttribute('data-shopify-product-link', 'true');
+                el.style.cursor = 'pointer';
+                el.style.color = 'inherit';
+                el.style.textDecoration = 'none';
+                el.onmouseover = function () { this.style.textDecoration = 'underline'; };
+                el.onmouseout = function () { this.style.textDecoration = 'none'; };
+                el.addEventListener('click', (e) => { e.stopPropagation(); });
+            } else {
+                const link = document.createElement('a');
+                link.href = matchedItem.url;
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.className = 'shopify-product-link';
+                link.setAttribute('data-shopify-product-link', 'true');
+                link.title = matchedItem.title;
+                link.style.cssText = 'color: inherit; text-decoration: none; cursor: pointer;';
+                link.onmouseover = function () { this.style.textDecoration = 'underline'; };
+                link.onmouseout = function () { this.style.textDecoration = 'none'; };
+                link.addEventListener('click', (e) => { e.stopPropagation(); });
+
+                while (el.firstChild) {
+                    link.appendChild(el.firstChild);
+                }
+
+                el.appendChild(link);
+                el.setAttribute('data-shopify-product-link', 'true');
+            }
+        });
     }
 
     function injectDetailNote(order) {
