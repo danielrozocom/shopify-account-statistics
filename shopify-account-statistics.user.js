@@ -242,13 +242,26 @@
     }
 
     function attachPanelToDOM(panel) {
-        const mainOrdersSection = document.querySelector('[data-inspector-id="orderListSection"]') ||
-            document.querySelector('article')?.parentNode ||
-            document.querySelector('main');
+        const orderListSection = document.querySelector('[data-inspector-id="orderListSection"]');
+        const articleParent = document.querySelector('article')?.parentNode;
+        const mainEl = document.querySelector('main');
+        const targetSection = orderListSection || articleParent || mainEl;
 
-        if (mainOrdersSection && document.body.contains(mainOrdersSection)) {
-            if (panel.parentNode !== mainOrdersSection || panel !== mainOrdersSection.firstChild) {
-                mainOrdersSection.insertBefore(panel, mainOrdersSection.firstChild);
+        if (targetSection && document.body.contains(targetSection)) {
+            const computed = window.getComputedStyle(targetSection);
+            const isGridOrRowFlex = computed.display.includes('grid') ||
+                (computed.display.includes('flex') && computed.flexDirection !== 'column');
+
+            // Si el contenedor es un grid o flex horizontal (o es <main>), insertar antes para no romper columnas
+            if ((isGridOrRowFlex || targetSection === mainEl) && targetSection.parentNode) {
+                if (panel.parentNode !== targetSection.parentNode || panel.nextSibling !== targetSection) {
+                    targetSection.parentNode.insertBefore(panel, targetSection);
+                }
+                return;
+            }
+
+            if (panel.parentNode !== targetSection || panel !== targetSection.firstChild) {
+                targetSection.insertBefore(panel, targetSection.firstChild);
             }
             return;
         }
@@ -862,6 +875,8 @@
                 margin-left: auto;
                 margin-right: auto;
                 box-sizing: border-box;
+                grid-column: 1 / -1;
+                flex-basis: 100%;
                 z-index: 999;
             `;
         }
@@ -961,12 +976,12 @@
                             </button>
                         ` : ''}
                         ${userStoppedSync ? `
-                            <button id="shopify-btn-resume-sync" style="padding: 5px 10px; border-radius: 6px; border: 1px solid ${themeColor}; background: ${themeColor}; color: #ffffff; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 6px rgba(147, 51, 234, 0.25);">
+                            <button id="shopify-btn-resume-sync" style="padding: 5px 10px; border-radius: 6px; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 6px rgba(147, 51, 234, 0.25);">
                                 ${SVG_ICONS.refresh} Reanudar
                             </button>
                         ` : ''}
                         ${!isSyncingDetails && !isAutoLoadingAll && !userStoppedSync ? `
-                            <button id="shopify-btn-force-refresh" style="padding: 5px 10px; border-radius: 6px; border: 1px solid ${themeColor}; background: ${themeColor}; color: #ffffff; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 6px rgba(147, 51, 234, 0.25);">
+                            <button id="shopify-btn-force-refresh" style="padding: 5px 10px; border-radius: 6px; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 6px rgba(147, 51, 234, 0.25);">
                                 ${SVG_ICONS.refresh} Actualizar
                             </button>
                         ` : ''}
