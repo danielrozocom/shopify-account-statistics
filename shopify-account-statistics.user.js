@@ -1,7 +1,8 @@
 // ==UserScript==
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    http://tampermonkey.net/
-// @version      5.1
+// NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
+// @version      5.2
 // @description  Muestra todas las estadísticas, métricas y fechas exactas en las tarjetas de pedidos de Shopify.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*

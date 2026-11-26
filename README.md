@@ -1,24 +1,24 @@
 # 📊 Shopify Account Order Statistics & Analytics
 
-[![Instalar con Tampermonkey](https://img.shields.io/badge/Instalar_con-Tampermonkey-00A88F?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/danielrozocom/shopify-account-statistics/main/shopify-account-statistics.user.js)
+[![Instalar con Violentmonkey](https://img.shields.io/badge/Instalar_con-Violentmonkey-00A88F?style=for-the-badge&logo=violentmonkey&logoColor=white)](https://raw.githubusercontent.com/danielrozocom/shopify-account-statistics/main/shopify-account-statistics.user.js)
 [![Versión](https://img.shields.io/badge/versión-5.1-purple?style=for-the-badge)](file:///c:/Users/Daniel%20Rozo/Documents/Shopify%20Account%20Statistics/shopify-account-statistics.user.js)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-blue?style=for-the-badge)](LICENSE)
 
-Un Userscript avanzado para **Tampermonkey** que añade un panel completo de estadísticas, análisis financiero, fechas exactas, desglose de descuentos y filtros a la sección de historial de pedidos de cualquier cuenta de **Shopify** (`/account/orders`).
+Un Userscript avanzado para **Violentmonkey** que añade un panel completo de estadísticas, análisis financiero, fechas exactas, desglose de descuentos y filtros a la sección de historial de pedidos de cualquier cuenta de **Shopify** (`/account/orders`).
 
 ---
 
 ## ⚡ Instalación Rápida
 
-1. Asegúrate de tener instalada la extensión **Tampermonkey** en tu navegador:
-   - [Tampermonkey para Chrome / Edge / Brave / Opera](https://www.tampermonkey.net/)
-   - [Tampermonkey para Firefox](https://addons.mozilla.org/es/firefox/addon/tampermonkey/)
+1. Asegúrate de tener instalada la extensión **Violentmonkey** en tu navegador:
+   - [Violentmonkey para Chrome / Edge / Brave / Opera](https://violentmonkey.github.io/get-it/)
+   - [Violentmonkey para Firefox](https://addons.mozilla.org/es/firefox/addon/violentmonkey/)
 
 2. Haz clic en el siguiente botón para instalar el script:
 
-[![Instalar Userscript](https://img.shields.io/badge/🚀_Hacer_clic_aquí_para_Instalar-Userscript-00A88F?style=for-the-badge&logo=tampermonkey&logoColor=white)](https://raw.githubusercontent.com/danielrozocom/shopify-account-statistics/main/shopify-account-statistics.user.js)
+[![Instalar Userscript](https://img.shields.io/badge/🚀_Hacer_clic_aquí_para_Instalar-Userscript-00A88F?style=for-the-badge&logo=violentmonkey&logoColor=white)](https://raw.githubusercontent.com/danielrozocom/shopify-account-statistics/main/shopify-account-statistics.user.js)
 
-3. Tampermonkey abrirá una pestaña de confirmación. Haz clic en **Instalar**.
+3. Violentmonkey abrirá una pestaña de confirmación. Haz clic en **Confirmar instalación** (o **Instalar**).
 4. ¡Listo! Abre la sección de pedidos de tu cuenta Shopify (`/account/orders`) y verás el panel de analíticas cargado automáticamente.
 
 ---
@@ -67,7 +67,7 @@ Un Userscript avanzado para **Tampermonkey** que añade un panel completo de est
 ## 🛠️ Desarrollo e Integración
 
 ### Requisitos
-- Tampermonkey v4.0 o superior.
+- Violentmonkey (última versión recomendada).
 - Compatible con páginas de Cuentas de Cliente Remix/GraphQL de Shopify (`https://shopify.com/*/account/orders*`).
 
 ### Repositorio Git
