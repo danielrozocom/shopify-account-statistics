@@ -2,7 +2,7 @@
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    http://tampermonkey.net/
 // NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
-// @version      5.2
+// @version      5.3
 // @description  Muestra todas las estadísticas, métricas y fechas exactas en las tarjetas de pedidos de Shopify.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -95,7 +95,27 @@
         if (!document.getElementById('shopify-spin-style') && document.head) {
             const style = document.createElement('style');
             style.id = 'shopify-spin-style';
-            style.textContent = `@keyframes shopifySpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } } .shopify-spin-icon { animation: shopifySpin 0.9s linear infinite; } @keyframes shopifyPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }`;
+            style.textContent = `
+                @keyframes shopifySpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+                .shopify-spin-icon { animation: shopifySpin 0.9s linear infinite; }
+                @keyframes shopifyPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+                #shopify-top-analytics-panel button {
+                    appearance: none !important;
+                    -webkit-appearance: none !important;
+                    box-sizing: border-box !important;
+                    font-family: inherit !important;
+                    line-height: 1.25 !important;
+                    white-space: nowrap !important;
+                    flex-shrink: 0 !important;
+                    transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease !important;
+                }
+                #shopify-top-analytics-panel button:hover {
+                    opacity: 0.9;
+                }
+                #shopify-top-analytics-panel button:active {
+                    transform: scale(0.98);
+                }
+            `;
             document.head.appendChild(style);
         }
     }
@@ -862,15 +882,15 @@
                 margin-top: 10px;
                 margin-bottom: 20px;
                 background: #ffffff;
-                border: 2px solid ${themeColor};
+                border: 1px solid #e4e4e7;
                 border-radius: 12px;
                 padding: 16px 20px;
-                font-family: 'Poppins', sans-serif;
-                color: #16081e;
+                font-family: 'Poppins', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+                color: #09090b;
                 display: flex;
                 flex-direction: column;
                 gap: 16px;
-                box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+                box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
                 width: 100%;
                 max-width: 950px;
                 margin-left: auto;
@@ -967,34 +987,34 @@
                         </div>
                     </div>
                     
-                    <div style="display: flex; gap: 10px; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%;">
-                        <span id="shopify-stat-badge" style="font-size: 11px; background: ${badgeColor}; color: #fff; padding: 5px 10px; border-radius: 6px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;">
+                    <div style="display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%;">
+                        <span id="shopify-stat-badge" style="font-size: 12px; background: ${badgeColor}; color: #fff; padding: 6px 12px; border-radius: 6px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; line-height: 1.25;">
                             ${statusText}
                         </span>
                         ${(getPaginationButton() || hasMorePagesDetected) && !isAutoLoadingAll ? `
-                            <button id="shopify-btn-load-all" style="padding: 5px 10px; border-radius: 6px; border: 1px solid ${themeColor}; background: #ffffff; color: #16081e; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                            <button id="shopify-btn-load-all" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #e4e4e7 !important; background: #ffffff !important; background-color: #ffffff !important; color: #09090b !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
                                 ${SVG_ICONS.cloudDown} Cargar todos
                             </button>
                         ` : ''}
                         ${userStoppedSync ? `
-                            <button id="shopify-btn-resume-sync" style="padding: 5px 10px; border-radius: 6px; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 6px rgba(147, 51, 234, 0.25);">
+                            <button id="shopify-btn-resume-sync" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
                                 ${SVG_ICONS.refresh} Reanudar
                             </button>
                         ` : ''}
                         ${!isSyncingDetails && !isAutoLoadingAll && !userStoppedSync ? `
-                            <button id="shopify-btn-force-refresh" style="padding: 5px 10px; border-radius: 6px; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px; box-shadow: 0 2px 6px rgba(147, 51, 234, 0.25);">
+                            <button id="shopify-btn-force-refresh" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
                                 ${SVG_ICONS.refresh} Actualizar
                             </button>
                         ` : ''}
                         ${(isSyncingDetails || isAutoLoadingAll) && !userStoppedSync ? `
-                            <button id="shopify-btn-stop-sync" style="padding: 5px 10px; border-radius: 6px; border: 1px solid #d32f2f; background: #fff0f0; color: #d32f2f; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                            <button id="shopify-btn-stop-sync" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #fecaca !important; background: #fef2f2 !important; background-color: #fef2f2 !important; color: #dc2626 !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
                                 ${SVG_ICONS.trash} Detener
                             </button>
                         ` : ''}
-                        <button id="shopify-btn-open-modal" style="padding: 5px 10px; border-radius: 6px; border: 1px solid #9333ea; background: #ffffff; color: #9333ea; font-size: 11px; font-weight: 700; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                        <button id="shopify-btn-open-modal" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #e4e4e7 !important; background: #ffffff !important; background-color: #ffffff !important; color: ${themeColor} !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
                             ${SVG_ICONS.trophy} Ver Reporte Completo
                         </button>
-                        <button id="shopify-btn-clear-storage" style="padding: 5px 10px; border-radius: 6px; border: 1px solid #d32f2f; background: #ffffff; color: #d32f2f; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                        <button id="shopify-btn-clear-storage" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #fecaca !important; background: #ffffff !important; background-color: #ffffff !important; color: #dc2626 !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
                             ${SVG_ICONS.trash} Borrar memoria
                         </button>
                     </div>
