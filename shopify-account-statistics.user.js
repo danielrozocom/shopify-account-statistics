@@ -2,7 +2,7 @@
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    https://violentmonkey.github.io/
 // NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
-// @version      2026.12.27
+// @version      2026.12.27.1
 // @description  Muestra estadísticas, métricas y fechas exactas (con día de la semana) en las tarjetas de pedidos de Shopify. Refactor SOLID y HTML seguro.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -484,6 +484,14 @@
                 @keyframes shopifySpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
                 .shopify-spin-icon { animation: shopifySpin 0.9s linear infinite; }
                 @keyframes shopifyPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+                #shopify-top-analytics-panel button,
+                #shopify-nav-floating-container button,
+                #shopify-stat-card-topprod,
+                #shopify-stat-card-topprod * {
+                    -webkit-user-select: none !important;
+                    user-select: none !important;
+                    -webkit-tap-highlight-color: transparent !important;
+                }
                 #shopify-top-analytics-panel button {
                     appearance: none !important;
                     -webkit-appearance: none !important;
@@ -492,6 +500,7 @@
                     line-height: 1.25 !important;
                     white-space: nowrap !important;
                     flex-shrink: 0 !important;
+                    cursor: pointer !important;
                     transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease !important;
                 }
                 #shopify-top-analytics-panel button:hover {
@@ -499,6 +508,9 @@
                 }
                 #shopify-top-analytics-panel button:active {
                     transform: scale(0.98);
+                }
+                #shopify-stat-card-topprod {
+                    cursor: pointer;
                 }
             `;
             document.head.appendChild(style);
@@ -1906,7 +1918,7 @@
                             </span>
                             <span id="shopify-stat-avg" style="font-size: 17px; font-weight: 700; color: #1d4ed8;">${avgFormatted}</span>
                         </div>
-                        <div style="min-width: 150px; background: #fff8e1; border: 1px solid #fef3c7; border-radius: 10px; padding: 6px 10px;">
+                        <div id="shopify-stat-card-topprod" style="min-width: 150px; background: #fff8e1; border: 1px solid #fef3c7; border-radius: 10px; padding: 6px 10px;">
                             <span style="font-size: 11px; color: #b45309; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.trophy} Más Comprado
                             </span>
@@ -2863,6 +2875,29 @@
     };
 
     const OrderDetailView = {
+    injectOrderDetailWithoutDiscount(order) {
+        const id = 'shopify-order-detail-without-discount';
+        document.getElementById(id)?.remove();
+        if (!order || !AppState.route.isDetailPage) return;
+
+        const paid = Number(order.price) || 0;
+        const gross = Number(order.priceBeforeDiscounts) || (paid + (Number(order.discountAmount) || 0));
+        if (gross <= 0) return;
+
+        const saved = gross - paid;
+        const el = document.createElement('div');
+        el.id = id;
+        el.style.cssText = 'display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:12px;font-weight:700;color:#6b21a8;font-family:inherit;';
+        el.innerHTML = `${SVG_ICONS.receipt} Total sin descuento: <strong>${SafeHtml.escape(CurrencyFormatter.format(gross))}</strong>${saved > 0 ? ` <span style="font-weight:500;color:#70647a;">(ahorro ${SafeHtml.escape(CurrencyFormatter.format(saved))})</span>` : ''}`;
+
+        const label = Array.from(document.querySelectorAll('span, p, div, strong, dt, dd, li'))
+            .find(node => node.children.length === 0 && /ahorro\s*total/i.test(node.textContent || ''));
+        const anchor = label ? (label.parentElement || label) : document.getElementById('shopify-detail-info');
+        if (anchor && anchor.parentNode) {
+            anchor.parentNode.insertBefore(el, anchor.nextSibling);
+        }
+    },
+
     injectOrderDetailSummary() {
         if (!AppState.route.isDetailPage) return;
         const ordersMap = deps.repository.getAll();
@@ -2916,6 +2951,7 @@
             infoRow.style.display = chips.length ? 'flex' : 'none';
         }
 
+        OrderDetailView.injectOrderDetailWithoutDiscount(order);
         OrderDetailView.injectDetailNote(order);
         OrderDetailView.injectOrderDetailProductLinks(order);
     },
@@ -2951,7 +2987,7 @@
         });
 
         // 2. Localizar únicamente el nodo de texto más profundo que contenga el nombre exacto del producto
-        const ignoredIds = ['shopify-top-analytics-panel', 'shopify-nav-floating-container', 'shopify-analytics-modal', 'shopify-clear-dialog', 'shopify-order-detail-summary', 'shopify-detail-note-row', 'shopify-detail-info'];
+        const ignoredIds = ['shopify-top-analytics-panel', 'shopify-nav-floating-container', 'shopify-analytics-modal', 'shopify-clear-dialog', 'shopify-order-detail-summary', 'shopify-detail-note-row', 'shopify-detail-info', 'shopify-order-detail-without-discount'];
         const candidates = document.querySelectorAll('h1, h2, h3, h4, h5, h6, p, span, strong, b, td, div');
 
         candidates.forEach(el => {
