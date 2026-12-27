@@ -1,7 +1,7 @@
 # 📊 Shopify Account Order Statistics & Analytics
 
 [![Instalar con Violentmonkey](https://img.shields.io/badge/Instalar_con-Violentmonkey-00A88F?style=for-the-badge&logo=violentmonkey&logoColor=white)](https://raw.githubusercontent.com/danielrozocom/shopify-account-statistics/main/shopify-account-statistics.user.js)
-[![Versión](https://img.shields.io/badge/versión-5.3-purple?style=for-the-badge)](shopify-account-statistics.user.js)
+[![Versión](https://img.shields.io/badge/versión-2026.12.27-purple?style=for-the-badge)](shopify-account-statistics.user.js)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-blue?style=for-the-badge)](LICENSE)
 
 Un Userscript avanzado para **Violentmonkey** que añade un panel completo de estadísticas, análisis financiero, fechas exactas, desglose de descuentos y filtros a la sección de historial de pedidos de cualquier cuenta de **Shopify** (`/account/orders`).
@@ -36,7 +36,7 @@ Un Userscript avanzado para **Violentmonkey** que añade un panel completo de es
 - En la página de detalle individual del pedido (`/account/orders/:id`), al hacer clic sobre el nombre del producto (si tiene URL online disponible), este se abre directamente en una **nueva pestaña** (`target="_blank"`), con soporte para visualización de variantes e icono identificador.
 
 ### 📅 Fechas Inline en Cada Tarjeta
-- Muestra la fecha y hora exacta de cada pedido (`15/AGO/2026 - 12:26 p.m.`) directamente en el subtítulo del pedido (`#CJ937357 · $ 24.800,00 COP · 15/AGO/2026 - 12:26 p.m.`), sin emojis redundantes ni columnas laterales que desfasen el diseño.
+- Muestra el día de la semana, fecha y hora exacta de cada pedido (`Sábado 15/AGO/2026 - 12:26 p.m.`) directamente en el subtítulo del pedido (`#CJ937357 · $ 24.800,00 COP · Sábado 15/AGO/2026 - 12:26 p.m.`), sin emojis redundantes ni columnas laterales que desfasen el diseño. El día de la semana también aparece en la fecha de confirmación del detalle y en el historial del reporte completo.
 
 ### 🏷️ Captura Automática de Descuentos en Segundo Plano
 - **Intercepción de GraphQL API**: El script consulta en segundo plano las peticiones de GraphQL (`LineItems` / `OrderDetails`) para extraer los códigos de descuento aplicados (ej: `Cooperativa ELSP`) y los montos ahorrados en cada ítem.
@@ -69,6 +69,12 @@ Un Userscript avanzado para **Violentmonkey** que añade un panel completo de es
 ### Requisitos
 - Violentmonkey (última versión recomendada).
 - Compatible con páginas de Cuentas de Cliente Remix/GraphQL de Shopify (`https://shopify.com/*/account/orders*`).
+
+### Versionado (CalVer)
+El userscript usa **CalVer** (`AAAA.MM.DD`, por ejemplo `2026.12.27`). En cada cambio se actualiza `@version` para que Violentmonkey detecte la nueva versión. El `@namespace` es `https://violentmonkey.github.io/`.
+
+### Arquitectura
+El script está organizado en módulos con responsabilidades separadas (SOLID): estado encapsulado (`AppState`), repositorio inyectado (`LocalStorageOrderRepository`), pasarela HTTP (`BrowserHttpGateway`), servicio de autenticación, extractor puro de pedidos, estrategias registradas de filtros y ordenamiento, cadena de proveedores de detalles, vistas por sección y escapado central de HTML (`SafeHtml`).
 
 ### Repositorio Git
 ```bash
