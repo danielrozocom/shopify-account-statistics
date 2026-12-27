@@ -1,7 +1,7 @@
 # 📊 Shopify Account Order Statistics & Analytics
 
 [![Instalar con Violentmonkey](https://img.shields.io/badge/Instalar_con-Violentmonkey-00A88F?style=for-the-badge&logo=violentmonkey&logoColor=white)](https://raw.githubusercontent.com/danielrozocom/shopify-account-statistics/main/shopify-account-statistics.user.js)
-[![Versión](https://img.shields.io/badge/versión-2026.12.27.1-purple?style=for-the-badge)](shopify-account-statistics.user.js)
+[![Versión](https://img.shields.io/badge/versión-2026.12.27.2-purple?style=for-the-badge)](shopify-account-statistics.user.js)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-blue?style=for-the-badge)](LICENSE)
 
 Un Userscript avanzado para **Violentmonkey** que añade un panel completo de estadísticas, análisis financiero, fechas exactas, desglose de descuentos y filtros a la sección de historial de pedidos de cualquier cuenta de **Shopify** (`/account/orders`).

@@ -2,7 +2,7 @@
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    https://violentmonkey.github.io/
 // NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
-// @version      2026.12.27.1
+// @version      2026.12.27.2
 // @description  Muestra estadísticas, métricas y fechas exactas (con día de la semana) en las tarjetas de pedidos de Shopify. Refactor SOLID y HTML seguro.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -833,36 +833,78 @@
         return null;
     },
 
-    findDeepDiscountAmount(obj) {
-        if (!obj || typeof obj !== 'object') return 0;
-        let sum = 0;
-        if (obj.totalSavings?.amount && parseFloat(obj.totalSavings.amount) > 0) {
-            return parseFloat(obj.totalSavings.amount);
+    findOrderNode(obj) {
+        if (!obj || typeof obj !== 'object') return null;
+        if (!Array.isArray(obj)) {
+            const looksOrder = (typeof obj.name === 'string' && obj.name.startsWith('#')) ||
+                (typeof obj.id === 'string' && obj.id.startsWith('gid://shopify/Order/')) ||
+                (obj.totalPrice && (obj.processedAt || obj.createdAt));
+            if (looksOrder) return obj;
         }
-        if (Array.isArray(obj.allOrderLevelAppliedDiscounts)) {
-            obj.allOrderLevelAppliedDiscounts.forEach(da => {
-                if (da.discountValue?.amount) sum += parseFloat(da.discountValue.amount);
-            });
-        }
-        if (Array.isArray(obj.discountAllocations)) {
-            obj.discountAllocations.forEach(da => {
-                if (da.allocatedAmount?.amount) sum += parseFloat(da.allocatedAmount.amount);
-            });
-        }
-        if (Array.isArray(obj.discountInformation)) {
-            obj.discountInformation.forEach(di => {
-                if (di.discountValue?.amount) sum += parseFloat(di.discountValue.amount);
-            });
-        }
-
         if (Array.isArray(obj)) {
-            obj.forEach(item => { sum += OrderExtractor.findDeepDiscountAmount(item); });
+            for (const item of obj) {
+                const found = OrderExtractor.findOrderNode(item);
+                if (found) return found;
+            }
         } else {
             for (const k in obj) {
-                if (typeof obj[k] === 'object') sum += OrderExtractor.findDeepDiscountAmount(obj[k]);
+                if (obj[k] && typeof obj[k] === 'object') {
+                    const found = OrderExtractor.findOrderNode(obj[k]);
+                    if (found) return found;
+                }
             }
         }
-        return sum;
+        return null;
+    },
+
+    findDeepDiscountAmount(obj) {
+        // Se evalúa únicamente el nodo de la orden: recorrer todo el response duplicaba
+        // el mismo descuento presente en totalSavings, discountAllocations y línea de ítems.
+        const order = OrderExtractor.findOrderNode(obj) || obj;
+        if (!order || typeof order !== 'object') return 0;
+        const toAmount = value => {
+            if (value == null) return 0;
+            const raw = (typeof value === 'object')
+                ? (value.amount ?? value.allocatedAmount?.amount ?? value.discountValue?.amount)
+                : value;
+            const n = parseFloat(raw);
+            return isNaN(n) ? 0 : n;
+        };
+
+        // 1) Ahorro total reportado por Shopify (ítems + orden + envío)
+        if (order.totalSavings && toAmount(order.totalSavings) > 0) return toAmount(order.totalSavings);
+
+        // 2) Diferencia entre precio bruto y precio pagado
+        const gross = toAmount(order.totalPriceBeforeDiscounts || order.subtotalBeforeDiscounts);
+        const paid = toAmount(order.totalPrice || order.currentTotalPrice);
+        if (gross > 0 && gross > paid) return gross - paid;
+
+        // 3) Fuentes alternativas de la misma promoción: se toma la mayor, nunca se suman entre sí
+        const sources = [
+            Array.isArray(order.discountAllocations)
+                ? order.discountAllocations.reduce((s, da) => s + toAmount(da.allocatedAmount), 0) : 0,
+            Array.isArray(order.allOrderLevelAppliedDiscounts)
+                ? order.allOrderLevelAppliedDiscounts.reduce((s, da) => s + toAmount(da.discountValue), 0) : 0,
+            Array.isArray(order.discountInformation)
+                ? order.discountInformation.reduce((s, di) => s + toAmount(di.discountValue), 0) : 0,
+            Array.isArray(order.discountApplications?.nodes)
+                ? order.discountApplications.nodes.reduce((s, da) => s + toAmount(da.amount ?? da.discountValue), 0) : 0
+        ].filter(v => v > 0);
+        if (sources.length > 0) return Math.max(...sources);
+
+        // 4) Suma de ahorros por línea de ítem solo si no existe agregado a nivel de orden
+        const items = order.lineItems?.nodes || order.lineItems || [];
+        let itemSum = 0;
+        for (const wrapper of (Array.isArray(items) ? items : [])) {
+            const it = wrapper.lineItem || wrapper;
+            const before = toAmount(it.totalPriceBeforeDiscounts || it.priceBeforeDiscounts || it.originalPrice);
+            const now = toAmount(it.currentTotalPrice || it.totalPriceWithDiscounts || it.price || it.totalPrice);
+            if (before > now) itemSum += (before - now);
+            else if (Array.isArray(it.discountAllocations)) {
+                itemSum += it.discountAllocations.reduce((s, da) => s + toAmount(da.allocatedAmount), 0);
+            }
+        }
+        return itemSum;
     },
 
     extractLineItemsFromObj(node) {
@@ -1583,8 +1625,10 @@
             const gid = order.gid || (numericMatch ? `gid://shopify/Order/${numericMatch[0]}` : null);
             const isFullyVerified = !!(order.detailFetched || order.verifiedNoDiscount);
             const attempts = order.syncAttempts || 0;
+            // Reparación automática de cachés con descuentos duplicados por versiones anteriores
+            const needsDiscountFix = (order.price || 0) > 0 && (order.discountAmount || 0) > order.price;
 
-            if (gid && (forceKey === key || (!isFullyVerified && attempts < 3))) {
+            if (gid && (forceKey === key || (!isFullyVerified && attempts < 3) || needsDiscountFix)) {
                 pendingList.push({ name: key, gid: gid, attempts: attempts });
             }
         }
@@ -2880,8 +2924,15 @@
         document.getElementById(id)?.remove();
         if (!order || !AppState.route.isDetailPage) return;
 
+        const candidates = Array.from(document.querySelectorAll('span, p, div, strong, dt, dd, li'));
+        const label = candidates.find(node => node.children.length === 0 && /ahorro\s*total/i.test(node.textContent || ''));
+        const nativeMatch = (label?.textContent || '').match(/ahorro\s*total\s*\$?\s*([\d.,]+)/i);
+        const nativeSavings = nativeMatch ? parseFloat(nativeMatch[1].replace(/\./g, '').replace(',', '.')) : 0;
+
         const paid = Number(order.price) || 0;
-        const gross = Number(order.priceBeforeDiscounts) || (paid + (Number(order.discountAmount) || 0));
+        const gross = nativeSavings > 0
+            ? (paid + nativeSavings)
+            : (Number(order.priceBeforeDiscounts) || (paid + (Number(order.discountAmount) || 0)));
         if (gross <= 0) return;
 
         const saved = gross - paid;
@@ -2890,8 +2941,6 @@
         el.style.cssText = 'display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:12px;font-weight:700;color:#6b21a8;font-family:inherit;';
         el.innerHTML = `${SVG_ICONS.receipt} Total sin descuento: <strong>${SafeHtml.escape(CurrencyFormatter.format(gross))}</strong>${saved > 0 ? ` <span style="font-weight:500;color:#70647a;">(ahorro ${SafeHtml.escape(CurrencyFormatter.format(saved))})</span>` : ''}`;
 
-        const label = Array.from(document.querySelectorAll('span, p, div, strong, dt, dd, li'))
-            .find(node => node.children.length === 0 && /ahorro\s*total/i.test(node.textContent || ''));
         const anchor = label ? (label.parentElement || label) : document.getElementById('shopify-detail-info');
         if (anchor && anchor.parentNode) {
             anchor.parentNode.insertBefore(el, anchor.nextSibling);
