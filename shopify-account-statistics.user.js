@@ -2,7 +2,7 @@
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    https://violentmonkey.github.io/
 // NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
-// @version      2026.12.29.2
+// @version      2026.12.29.3
 // @description  Muestra estadísticas, métricas y fechas exactas (con día de la semana) en las tarjetas de pedidos de Shopify. Refactor SOLID y HTML seguro.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -501,6 +501,7 @@
                     white-space: nowrap !important;
                     flex-shrink: 0 !important;
                     cursor: pointer !important;
+                    -webkit-text-fill-color: currentColor !important;
                     transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease !important;
                 }
                 #shopify-top-analytics-panel button:hover {
@@ -640,17 +641,86 @@
 
     };
 
+    const ColorContrast = {
+        parse(color) {
+            if (!color || typeof color !== 'string') return null;
+            const rgb = color.trim().match(/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)(?:\s*,\s*([\d.]+))?\s*\)$/i);
+            if (rgb) {
+                const alpha = rgb[4] === undefined ? 1 : Math.min(1, Math.max(0, parseFloat(rgb[4])));
+                return [Number(rgb[1]), Number(rgb[2]), Number(rgb[3]), alpha];
+            }
+            const hex = color.trim().match(/^#([0-9a-f]{3}|[0-9a-f]{6})$/i);
+            if (hex) {
+                let value = hex[1];
+                if (value.length === 3) value = value.split('').map(ch => ch + ch).join('');
+                return [
+                    parseInt(value.slice(0, 2), 16),
+                    parseInt(value.slice(2, 4), 16),
+                    parseInt(value.slice(4, 6), 16),
+                    1
+                ];
+            }
+            return null;
+        },
+        contrastWithWhite(color) {
+            const parsed = this.parse(color);
+            if (!parsed) return 0;
+            const [r, g, b, alpha] = parsed;
+            const weights = [0.2126, 0.7152, 0.0722];
+            const luminance = [r, g, b].reduce((sum, channel, index) => {
+                const blended = (channel * alpha + 255 * (1 - alpha)) / 255;
+                const linear = blended <= 0.03928 ? blended / 12.92 : Math.pow((blended + 0.055) / 1.055, 2.4);
+                return sum + weights[index] * linear;
+            }, 0);
+            return 1.05 / (luminance + 0.05);
+        },
+        isReadableOnWhite(color) {
+            return this.contrastWithWhite(color) >= 4.5;
+        },
+        saturation(color) {
+            const parsed = this.parse(color);
+            if (!parsed) return 0;
+            return Math.max(parsed[0], parsed[1], parsed[2]) - Math.min(parsed[0], parsed[1], parsed[2]);
+        },
+        darkenToReadable(color) {
+            const parsed = this.parse(color);
+            if (!parsed) return 'rgb(0, 0, 0)';
+            let [r, g, b, alpha] = parsed;
+            if (alpha < 1) {
+                r = r * alpha + 255 * (1 - alpha);
+                g = g * alpha + 255 * (1 - alpha);
+                b = b * alpha + 255 * (1 - alpha);
+            }
+            let factor = 1;
+            while (factor > 0 && this.contrastWithWhite(`rgb(${r * factor}, ${g * factor}, ${b * factor})`) < 4.5) {
+                factor -= 0.05;
+            }
+            return `rgb(${Math.round(r * factor)}, ${Math.round(g * factor)}, ${Math.round(b * factor)})`;
+        }
+    };
+
     const DomQuery = {
     getBrandColor() {
-        const sampleButton = document.querySelector('a._1m2hr9gi, button, [role="button"]');
-        if (sampleButton) {
-            const compColor = window.getComputedStyle(sampleButton);
-            const bg = compColor.backgroundColor;
-            const color = compColor.color;
-            if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') return bg;
-            if (color) return color;
+        // Tomar el color de acento de la propia página, exigiendo contraste ≥ 4.5:1
+        // sobre el fondo blanco del panel. Si no hay un color con identidad propia
+        // legible, usar un neutro oscuro derivado del texto de la página.
+        const candidates = document.querySelectorAll('a._1m2hr9gi, button, [role="button"], a');
+        let neutralColor = null;
+        const limit = Math.min(candidates.length, 60);
+        for (let i = 0; i < limit; i++) {
+            const el = candidates[i];
+            if (el.closest('#shopify-top-analytics-panel, #shopify-nav-floating-container, #shopify-analytics-modal')) continue;
+            const style = window.getComputedStyle(el);
+            for (const color of [style.backgroundColor, style.color]) {
+                if (!ColorContrast.isReadableOnWhite(color)) continue;
+                if (!neutralColor) neutralColor = color;
+                if (ColorContrast.saturation(color) >= 40) return color;
+            }
         }
-        return 'rgb(192, 159, 219)';
+        if (neutralColor) return neutralColor;
+        const panel = document.getElementById('shopify-top-analytics-panel');
+        const baseColor = (panel && window.getComputedStyle(panel).color) || window.getComputedStyle(document.body).color;
+        return ColorContrast.darkenToReadable(baseColor);
     },
 
     getPaginationButton() {
@@ -2051,12 +2121,12 @@
                             </button>
                         ` : ''}
                         ${AppState.sync.userStoppedSync ? `
-                            <button id="shopify-btn-resume-sync" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
+                            <button id="shopify-btn-resume-sync" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
                                 ${SVG_ICONS.refresh} Reanudar
                             </button>
                         ` : ''}
                         ${!AppState.sync.isSyncingDetails && !AppState.sync.isAutoLoadingAll && !AppState.sync.userStoppedSync ? `
-                            <button id="shopify-btn-force-refresh" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
+                            <button id="shopify-btn-force-refresh" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
                                 ${SVG_ICONS.refresh} Actualizar
                             </button>
                         ` : ''}
@@ -2065,7 +2135,7 @@
                                 ${SVG_ICONS.trash} Detener
                             </button>
                         ` : ''}
-                        <button id="shopify-btn-open-modal" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #e4e4e7 !important; background: #ffffff !important; background-color: #ffffff !important; color: ${themeColor} !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
+                        <button id="shopify-btn-open-modal" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #e4e4e7 !important; background: #ffffff !important; background-color: #ffffff !important; color: ${themeColor} !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
                             ${SVG_ICONS.trophy} Ver Reporte Completo
                         </button>
                         <button id="shopify-btn-clear-storage" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #fecaca !important; background: #ffffff !important; background-color: #ffffff !important; color: #dc2626 !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
@@ -3176,13 +3246,46 @@
             if (heading) dl = heading.closest('section')?.querySelector('dl');
         }
         if (!dl) return;
-        if (!row) {
+
+        // Clonar una fila nativa para heredar las clases y, por tanto, los colores
+        // exactos de la página (las clases atómicas de Shopify cambian y pueden
+        // hacer que «Nota» se vea más oscura que «Contacto» o la dirección).
+        const nativeRow = Array.from(dl.children).find(child =>
+            child.id !== 'shopify-detail-note-row' && child.querySelector('dt') && child.querySelector('dd')
+        );
+        const templateKey = nativeRow ? nativeRow.outerHTML.replace(/<dd[\s\S]*$/, '') : '';
+        if (row && row.dataset.note === order.note && row.dataset.template === templateKey) return;
+        if (row) row.remove();
+
+        if (nativeRow) {
+            row = nativeRow.cloneNode(true);
+            row.id = 'shopify-detail-note-row';
+            row.dataset.note = order.note;
+            row.dataset.template = templateKey;
+            row.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
+
+            const deepestLeaf = (root) => {
+                let el = root;
+                while (el && el.children.length > 0) {
+                    const child = Array.from(el.children).find(c => (c.textContent || '').trim());
+                    if (!child) break;
+                    el = child;
+                }
+                return el;
+            };
+            const dtLeaf = deepestLeaf(row.querySelector('dt')) || row.querySelector('dt');
+            const ddLeaf = deepestLeaf(row.querySelector('dd')) || row.querySelector('dd');
+            if (dtLeaf) dtLeaf.textContent = 'Nota';
+            if (ddLeaf) ddLeaf.textContent = order.note;
+        } else {
             row = document.createElement('div');
             row.id = 'shopify-detail-note-row';
+            row.dataset.note = order.note;
+            row.dataset.template = templateKey;
             row.className = '_1fragempz _1fragemrs _1fragemo6 _1fragemtl _1fragem5u _1fragemws yHNVE';
-            dl.insertBefore(row, dl.firstChild);
+            row.innerHTML = `<dt class="CIq7V"><span class="_19gi7yt0 _19gi7yt18 _19gi7yt1h _19gi7yt1n _1fragem69">Nota</span></dt><dd class="V-ubC Xw6Ln"><p class="_1tx8jg70 _1fragemws _1tx8jg719 _1tx8jg71h _1tx8jg71j"><span class="oBbb8">${SafeHtml.escape(order.note)}</span></p></dd>`;
         }
-        row.innerHTML = `<dt class="CIq7V"><span class="_19gi7yt0 _19gi7yt18 _19gi7yt1h _19gi7yt1n _1fragem69">Nota</span></dt><dd class="V-ubC Xw6Ln"><p class="_1tx8jg70 _1fragemws _1tx8jg719 _1tx8jg71h _1tx8jg71j"><span class="oBbb8">${SafeHtml.escape(order.note)}</span></p></dd>`;
+        dl.insertBefore(row, dl.firstChild);
     }
 
     };
