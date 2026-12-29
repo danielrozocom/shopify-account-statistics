@@ -2,7 +2,7 @@
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    https://violentmonkey.github.io/
 // NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
-// @version      2026.12.29.3
+// @version      2026.12.29.5
 // @description  Muestra estadísticas, métricas y fechas exactas (con día de la semana) en las tarjetas de pedidos de Shopify. Refactor SOLID y HTML seguro.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -641,6 +641,11 @@
 
     };
 
+    // Override opcional por tienda (id de la ruta) o dominio si la detección
+    // automática no coincide con el color de marca del sitio.
+    // Ejemplo: { '28088336470': '#CEA1DB', 'shopify.com': '#CEA1DB' }
+    const SITE_ACCENT_OVERRIDES = {};
+
     const ColorContrast = {
         parse(color) {
             if (!color || typeof color !== 'string') return null;
@@ -677,12 +682,7 @@
         isReadableOnWhite(color) {
             return this.contrastWithWhite(color) >= 4.5;
         },
-        saturation(color) {
-            const parsed = this.parse(color);
-            if (!parsed) return 0;
-            return Math.max(parsed[0], parsed[1], parsed[2]) - Math.min(parsed[0], parsed[1], parsed[2]);
-        },
-        darkenToReadable(color) {
+        darkenToReadable(color, minContrast = 4.5) {
             const parsed = this.parse(color);
             if (!parsed) return 'rgb(0, 0, 0)';
             let [r, g, b, alpha] = parsed;
@@ -692,35 +692,61 @@
                 b = b * alpha + 255 * (1 - alpha);
             }
             let factor = 1;
-            while (factor > 0 && this.contrastWithWhite(`rgb(${r * factor}, ${g * factor}, ${b * factor})`) < 4.5) {
-                factor -= 0.05;
+            while (factor > 0 && this.contrastWithWhite(`rgb(${r * factor}, ${g * factor}, ${b * factor})`) < minContrast) {
+                factor -= 0.02;
             }
             return `rgb(${Math.round(r * factor)}, ${Math.round(g * factor)}, ${Math.round(b * factor)})`;
+        },
+        tint(color, amount) {
+            const parsed = this.parse(color);
+            if (!parsed) return 'rgb(245, 245, 245)';
+            const [r, g, b, alpha] = parsed;
+            const blend = channel => {
+                const opaque = channel * alpha + 255 * (1 - alpha);
+                return Math.round(opaque + (255 - opaque) * amount);
+            };
+            return `rgb(${blend(r)}, ${blend(g)}, ${blend(b)})`;
         }
     };
 
     const DomQuery = {
     getBrandColor() {
-        // Tomar el color de acento de la propia página, exigiendo contraste ≥ 4.5:1
-        // sobre el fondo blanco del panel. Si no hay un color con identidad propia
-        // legible, usar un neutro oscuro derivado del texto de la página.
-        const candidates = document.querySelectorAll('a._1m2hr9gi, button, [role="button"], a');
-        let neutralColor = null;
-        const limit = Math.min(candidates.length, 60);
+        const storeId = window.location.pathname.split('/').filter(Boolean)[0] || '';
+        const override = SITE_ACCENT_OVERRIDES[storeId] || SITE_ACCENT_OVERRIDES[window.location.hostname];
+        if (override && ColorContrast.parse(override)) return override;
+
+        // Extraer el color de marca real de la tienda: Shopify replica el acento
+        // (variables --swn0j*) en los elementos nativos, así que el color
+        // cromático más frecuente fuera del panel es el color de la página.
+        const counts = new Map();
+        const elements = document.querySelectorAll('body *');
+        const limit = Math.min(elements.length, 3000);
         for (let i = 0; i < limit; i++) {
-            const el = candidates[i];
-            if (el.closest('#shopify-top-analytics-panel, #shopify-nav-floating-container, #shopify-analytics-modal')) continue;
+            const el = elements[i];
+            if (el.closest('[id^="shopify-"], [class*="shopify-"]')) continue;
             const style = window.getComputedStyle(el);
-            for (const color of [style.backgroundColor, style.color]) {
-                if (!ColorContrast.isReadableOnWhite(color)) continue;
-                if (!neutralColor) neutralColor = color;
-                if (ColorContrast.saturation(color) >= 40) return color;
+            for (const color of [style.color, style.backgroundColor]) {
+                const parsed = ColorContrast.parse(color);
+                if (!parsed || parsed[3] < 0.9) continue;
+                const [r, g, b] = parsed;
+                if (Math.max(r, g, b) - Math.min(r, g, b) < 35) continue;
+                if (r > 235 && g > 235 && b > 235) continue;
+                const key = `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+                counts.set(key, (counts.get(key) || 0) + 1);
             }
         }
-        if (neutralColor) return neutralColor;
-        const panel = document.getElementById('shopify-top-analytics-panel');
-        const baseColor = (panel && window.getComputedStyle(panel).color) || window.getComputedStyle(document.body).color;
-        return ColorContrast.darkenToReadable(baseColor);
+        let best = null;
+        for (const [color, count] of counts) {
+            if (!best || count > best.count) best = { color, count };
+        }
+        if (best && best.count >= 3) return best.color;
+
+        const brandButton = document.querySelector('a._1m2hr9gi, button[class*="_1m2hr9"]');
+        if (brandButton) {
+            const color = window.getComputedStyle(brandButton).color;
+            if (ColorContrast.parse(color)) return color;
+        }
+        return ColorContrast.darkenToReadable(window.getComputedStyle(document.body).color || 'rgb(0, 0, 0)');
     },
 
     getPaginationButton() {
@@ -1973,7 +1999,11 @@
         const { count, totalSpentFormatted, totalGrossFormatted, totalSavingsFormatted, avgFormatted, statusText, statusBgColor = null, isLoading = false } = vm;
         let panel = document.getElementById('shopify-top-analytics-panel');
         const themeColor = DomQuery.getBrandColor();
-        const badgeColor = statusBgColor || themeColor;
+        const accentColor = ColorContrast.darkenToReadable(themeColor);
+        const strongAccent = ColorContrast.darkenToReadable(themeColor, 7);
+        const brandTint = ColorContrast.tint(themeColor, 0.82);
+        const brandBorder = ColorContrast.tint(themeColor, 0.55);
+        const badgeColor = statusBgColor || accentColor;
         const ordersMap = deps.repository.getAll();
         const discountCodes = OrderAnalytics.getCapturedDiscountCodes(ordersMap);
         const topProducts = OrderAnalytics.getTopProducts(OrderFilterService.getFilteredOrdersMap());
@@ -2016,7 +2046,8 @@
         } else if (!isEditing || !panel.querySelector('#shopify-stat-count')) {
             panel.innerHTML = this.renderDashboardHtml({
                 count, totalSpentFormatted, totalGrossFormatted, totalSavingsFormatted,
-                avgFormatted, statusText, badgeColor, themeColor,
+                avgFormatted, statusText, badgeColor, accentColor,
+                strongAccent, brandTint, brandBorder,
                 discountOptionsHtml: this.buildDiscountOptionsHtml(discountCodes),
                 topProduct, topProductTitle, topProductSub
             });
@@ -2063,18 +2094,18 @@
             `;
     },
 
-    renderDashboardHtml({ count, totalSpentFormatted, totalGrossFormatted, totalSavingsFormatted, avgFormatted, statusText, badgeColor, themeColor, discountOptionsHtml, topProduct, topProductTitle, topProductSub }) {
+    renderDashboardHtml({ count, totalSpentFormatted, totalGrossFormatted, totalSavingsFormatted, avgFormatted, statusText, badgeColor, accentColor, strongAccent, brandTint, brandBorder, discountOptionsHtml, topProduct, topProductTitle, topProductSub }) {
             return `
                 <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
                     <div id="shopify-panel-stats" style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%;">
-                        <div style="min-width: 90px; background: #f3e8ff; border: 1px solid #e9d5ff; border-radius: 10px; padding: 6px 10px;">
-                            <span style="font-size: 11px; color: #7c3aed; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
+                        <div style="min-width: 90px; background: ${brandTint}; border: 1px solid ${brandBorder}; border-radius: 10px; padding: 6px 10px;">
+                            <span style="font-size: 11px; color: ${strongAccent}; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.boxes} Órdenes
                             </span>
-                            <span id="shopify-stat-count" style="font-size: 17px; font-weight: 700; color: #6b21a8;">${count}</span>
+                            <span id="shopify-stat-count" style="font-size: 17px; font-weight: 700; color: ${strongAccent};">${count}</span>
                         </div>
-                        <div style="min-width: 140px; background: linear-gradient(135deg, #7c3aed 0%, #6b21a8 100%); border: 1px solid #6d28d9; border-radius: 10px; padding: 6px 10px; box-shadow: 0 2px 8px rgba(147, 51, 234, 0.25);">
-                            <span style="font-size: 11px; color: #ede9fe; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
+                        <div style="min-width: 140px; background: linear-gradient(135deg, ${accentColor} 0%, ${strongAccent} 100%); border: 1px solid ${accentColor}; border-radius: 10px; padding: 6px 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);">
+                            <span style="font-size: 11px; color: #ffffff; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.wallet} Total Gastado
                             </span>
                             <span id="shopify-stat-total" style="font-size: 19px; font-weight: 800; color: #ffffff;">${totalSpentFormatted}</span>
@@ -2091,11 +2122,11 @@
                             </span>
                             <span id="shopify-stat-savings" style="font-size: 17px; font-weight: 700; color: #2e7d32;">${totalSavingsFormatted}</span>
                         </div>
-                        <div style="min-width: 110px; background: #eff6ff; border: 1px solid #dbeafe; border-radius: 10px; padding: 6px 10px;">
-                            <span style="font-size: 11px; color: #1d4ed8; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
+                        <div style="min-width: 110px; background: ${brandTint}; border: 1px solid ${brandBorder}; border-radius: 10px; padding: 6px 10px;">
+                            <span style="font-size: 11px; color: ${strongAccent}; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.chart} Promedio
                             </span>
-                            <span id="shopify-stat-avg" style="font-size: 17px; font-weight: 700; color: #1d4ed8;">${avgFormatted}</span>
+                            <span id="shopify-stat-avg" style="font-size: 17px; font-weight: 700; color: ${strongAccent};">${avgFormatted}</span>
                         </div>
                         <div id="shopify-stat-card-topprod" style="min-width: 150px; background: #fff8e1; border: 1px solid #fef3c7; border-radius: 10px; padding: 6px 10px;">
                             <span style="font-size: 11px; color: #b45309; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
@@ -2121,12 +2152,12 @@
                             </button>
                         ` : ''}
                         ${AppState.sync.userStoppedSync ? `
-                            <button id="shopify-btn-resume-sync" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
+                            <button id="shopify-btn-resume-sync" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${accentColor} !important; background: ${accentColor} !important; background-color: ${accentColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
                                 ${SVG_ICONS.refresh} Reanudar
                             </button>
                         ` : ''}
                         ${!AppState.sync.isSyncingDetails && !AppState.sync.isAutoLoadingAll && !AppState.sync.userStoppedSync ? `
-                            <button id="shopify-btn-force-refresh" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${themeColor} !important; background: ${themeColor} !important; background-color: ${themeColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
+                            <button id="shopify-btn-force-refresh" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid ${accentColor} !important; background: ${accentColor} !important; background-color: ${accentColor} !important; color: #ffffff !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.05) !important;">
                                 ${SVG_ICONS.refresh} Actualizar
                             </button>
                         ` : ''}
@@ -2135,7 +2166,7 @@
                                 ${SVG_ICONS.trash} Detener
                             </button>
                         ` : ''}
-                        <button id="shopify-btn-open-modal" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #e4e4e7 !important; background: #ffffff !important; background-color: #ffffff !important; color: ${themeColor} !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
+                        <button id="shopify-btn-open-modal" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #e4e4e7 !important; background: #ffffff !important; background-color: #ffffff !important; color: ${accentColor} !important; font-size: 12px !important; font-weight: 600 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
                             ${SVG_ICONS.trophy} Ver Reporte Completo
                         </button>
                         <button id="shopify-btn-clear-storage" style="padding: 6px 12px !important; border-radius: 6px !important; border: 1px solid #fecaca !important; background: #ffffff !important; background-color: #ffffff !important; color: #dc2626 !important; font-size: 12px !important; font-weight: 500 !important; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; box-shadow: 0 1px 2px rgba(0,0,0,0.04) !important;">
@@ -2176,10 +2207,10 @@
                     </div>
 
                     <div style="display: flex; gap: 8px; align-items: center;">
-                        <button id="shopify-btn-first-order-panel" style="padding: 5px 10px; border-radius: 20px; border: 1px solid ${themeColor}; background: #f8f5fb; color: #16081e; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                        <button id="shopify-btn-first-order-panel" style="padding: 5px 10px; border-radius: 20px; border: 1px solid ${accentColor}; background: ${brandTint}; color: #16081e; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
                             ${SVG_ICONS.arrowUp} Pedido más reciente
                         </button>
-                        <button id="shopify-btn-last-order-panel" style="padding: 5px 10px; border-radius: 20px; border: 1px solid ${themeColor}; background: #f8f5fb; color: #16081e; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
+                        <button id="shopify-btn-last-order-panel" style="padding: 5px 10px; border-radius: 20px; border: 1px solid ${accentColor}; background: ${brandTint}; color: #16081e; font-size: 11px; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 5px;">
                             ${SVG_ICONS.arrowDown} Pedido más antiguo
                         </button>
                     </div>
@@ -3390,6 +3421,7 @@
 
         const pendingDetailCount = Object.values(ordersMap).filter(o => !(o.detailFetched || o.verifiedNoDiscount)).length;
 
+        const brandAccent = ColorContrast.darkenToReadable(DomQuery.getBrandColor());
         let statusLabel = `${SVG_ICONS.check} Sincronizado`;
         let statusBgColor = '#2e7d32'; // verde
 
@@ -3399,21 +3431,21 @@
             AppState.sync.isFullySynced = false;
         } else if (AppState.sync.isAutoLoadingAll) {
             statusLabel = `${SVG_ICONS.spin} Sincronizando...`;
-            statusBgColor = '#0288d1'; // azul
+            statusBgColor = brandAccent; // color de la tienda
             AppState.sync.isFullySynced = false;
         } else if (AppState.sync.isSyncingDetails && totalAllOrders > 0) {
             const syncedCount = Object.values(ordersMap).filter(o => o.detailFetched || o.verifiedNoDiscount).length;
             const pct = Math.round((syncedCount / totalAllOrders) * 100);
             statusLabel = `${SVG_ICONS.spin} Detalles ${syncedCount}/${totalAllOrders} (${pct}%)${AppState.sync.pendingSyncOrderName ? ' · ' + SafeHtml.escape(AppState.sync.pendingSyncOrderName) : ''}`;
-            statusBgColor = '#0288d1'; // azul
+            statusBgColor = brandAccent; // color de la tienda
             AppState.sync.isFullySynced = false;
         } else if (AppState.filter.mode !== 'all' || AppState.filter.discount !== 'all') {
             statusLabel = `${SVG_ICONS.search} Filtrando (${filteredIds.length} de ${totalAllOrders})`;
-            statusBgColor = '#7b1fa2'; // morado
+            statusBgColor = brandAccent; // color de la tienda
             AppState.sync.isFullySynced = isNewestInCache && !pagBtn && pendingDetailCount === 0;
         } else if (totalAllOrders === 0) {
             statusLabel = `${SVG_ICONS.spin} Sincronizando...`;
-            statusBgColor = '#0288d1';
+            statusBgColor = brandAccent;
             AppState.sync.isFullySynced = false;
         } else if (pagBtn || pendingDetailCount > 0) {
             statusLabel = `${SVG_ICONS.alert} Sincronización parcial`;
