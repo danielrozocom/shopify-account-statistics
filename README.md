@@ -1,7 +1,7 @@
 # 📊 Shopify Account Order Statistics & Analytics
 
 [![Instalar con Violentmonkey](https://img.shields.io/badge/Instalar_con-Violentmonkey-00A88F?style=for-the-badge&logo=violentmonkey&logoColor=white)](https://raw.githubusercontent.com/danielrozocom/shopify-account-statistics/main/shopify-account-statistics.user.js)
-[![Versión](https://img.shields.io/badge/versión-2026.12.27.2-purple?style=for-the-badge)](shopify-account-statistics.user.js)
+[![Versión](https://img.shields.io/badge/versión-2026.12.29.2-purple?style=for-the-badge)](shopify-account-statistics.user.js)
 [![Licencia](https://img.shields.io/badge/licencia-MIT-blue?style=for-the-badge)](LICENSE)
 
 Un Userscript avanzado para **Violentmonkey** que añade un panel completo de estadísticas, análisis financiero, fechas exactas, desglose de descuentos y filtros a la sección de historial de pedidos de cualquier cuenta de **Shopify** (`/account/orders`).
@@ -72,7 +72,7 @@ Un Userscript avanzado para **Violentmonkey** que añade un panel completo de es
 - Compatible con páginas de Cuentas de Cliente Remix/GraphQL de Shopify (`https://shopify.com/*/account/orders*`).
 
 ### Versionado (CalVer)
-El userscript usa **CalVer** con sufijo secuencial (`AAAA.MM.DD.N`, por ejemplo `2026.12.27.1`): la fecha indica el día y `N` se incrementa en **cada cambio**, incluso si ocurre el mismo día, para que Violentmonkey detecte siempre la actualización. El `@namespace` es `https://violentmonkey.github.io/`.
+El userscript usa **CalVer** con sufijo secuencial (`AAAA.MM.DD.N`, por ejemplo `2026.12.29.1`): la fecha indica el día y `N` se incrementa en **cada cambio**, incluso si ocurre el mismo día, para que Violentmonkey detecte siempre la actualización. El `@namespace` es `https://violentmonkey.github.io/`.
 
 ### Arquitectura
 El script está organizado en módulos con responsabilidades separadas (SOLID): estado encapsulado (`AppState`), repositorio inyectado (`LocalStorageOrderRepository`), pasarela HTTP (`BrowserHttpGateway`), servicio de autenticación, extractor puro de pedidos, estrategias registradas de filtros y ordenamiento, cadena de proveedores de detalles, vistas por sección y escapado central de HTML (`SafeHtml`).

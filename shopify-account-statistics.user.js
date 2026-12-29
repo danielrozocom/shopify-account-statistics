@@ -2,7 +2,7 @@
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    https://violentmonkey.github.io/
 // NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
-// @version      2026.12.27.2
+// @version      2026.12.29.2
 // @description  Muestra estadísticas, métricas y fechas exactas (con día de la semana) en las tarjetas de pedidos de Shopify. Refactor SOLID y HTML seguro.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -512,6 +512,69 @@
                 #shopify-stat-card-topprod {
                     cursor: pointer;
                 }
+                @media (max-width: 640px) {
+                    #shopify-top-analytics-panel {
+                        padding: 12px 10px !important;
+                        gap: 10px !important;
+                        margin: 8px auto 16px !important;
+                        max-width: 100% !important;
+                        width: 100% !important;
+                        box-sizing: border-box !important;
+                    }
+                    #shopify-panel-stats {
+                        display: grid !important;
+                        grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                        gap: 8px !important;
+                    }
+                    #shopify-panel-stats > div {
+                        min-width: 0 !important;
+                        max-width: 100% !important;
+                        box-sizing: border-box !important;
+                    }
+                    #shopify-stat-card-topprod {
+                        grid-column: 1 / -1;
+                    }
+                    #shopify-panel-filters {
+                        flex-direction: column !important;
+                        align-items: stretch !important;
+                        gap: 10px !important;
+                    }
+                    #shopify-panel-filters > div {
+                        display: flex !important;
+                        flex-wrap: wrap !important;
+                        justify-content: stretch !important;
+                        gap: 8px !important;
+                        width: 100% !important;
+                    }
+                    #shopify-top-analytics-panel button,
+                    #shopify-stat-badge {
+                        flex: 1 1 calc(50% - 8px) !important;
+                        min-width: 0 !important;
+                        max-width: 100% !important;
+                        box-sizing: border-box !important;
+                        white-space: normal !important;
+                        justify-content: center !important;
+                        text-align: center !important;
+                        overflow-wrap: anywhere;
+                    }
+                    #shopify-stat-badge {
+                        flex-basis: 100% !important;
+                    }
+                    #shopify-filter-mode-select,
+                    #shopify-filter-discount-select,
+                    #shopify-date-start,
+                    #shopify-date-end {
+                        max-width: 100% !important;
+                        min-width: 0 !important;
+                        box-sizing: border-box !important;
+                    }
+                    #shopify-custom-date-container {
+                        flex-wrap: wrap !important;
+                    }
+                    #shopify-nav-floating-container {
+                        display: none !important;
+                    }
+                }
             `;
             document.head.appendChild(style);
         }
@@ -671,7 +734,9 @@
         for (const el of candidates) {
             if (el.children.length === 0) {
                 const t = (el.textContent || '').trim();
-                if (/Fecha de confirmación/i.test(t) && t.length < 80) return el;
+                const isNativeDate = /Fecha de confirmación/i.test(t) ||
+                    /^\d{1,2}\s+de\s+[a-záéíóú]+\s+(?:a\s+las|del)\s+\d{1,2}:\d{2}/i.test(t);
+                if (isNativeDate && t.length < 80) return el;
             }
         }
         return null;
@@ -1931,7 +1996,7 @@
     renderDashboardHtml({ count, totalSpentFormatted, totalGrossFormatted, totalSavingsFormatted, avgFormatted, statusText, badgeColor, themeColor, discountOptionsHtml, topProduct, topProductTitle, topProductSub }) {
             return `
                 <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
-                    <div style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%;">
+                    <div id="shopify-panel-stats" style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%;">
                         <div style="min-width: 90px; background: #f3e8ff; border: 1px solid #e9d5ff; border-radius: 10px; padding: 6px 10px;">
                             <span style="font-size: 11px; color: #7c3aed; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.boxes} Órdenes
@@ -1976,7 +2041,7 @@
                         </div>
                     </div>
                     
-                    <div style="display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%;">
+                    <div id="shopify-panel-actions" style="display: flex; gap: 8px; align-items: center; justify-content: center; flex-wrap: wrap; width: 100%;">
                         <span id="shopify-stat-badge" style="font-size: 12px; background: ${badgeColor}; color: #fff; padding: 6px 12px; border-radius: 6px; font-weight: 500; display: inline-flex; align-items: center; gap: 6px; line-height: 1.25;">
                             ${statusText}
                         </span>
@@ -2010,7 +2075,7 @@
                 </div>
 
                 <!-- Controles de Filtros de Fecha, Descuento y Navegación Rápida -->
-                <div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: center; border-top: 1px solid #f0ecf4; padding-top: 12px;">
+                <div id="shopify-panel-filters" style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center; justify-content: center; border-top: 1px solid #f0ecf4; padding-top: 12px;">
                     <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
                         <div style="display: flex; gap: 6px; align-items: center;">
                             <span style="font-size: 12px; font-weight: 600; color: #4a3e56; display: flex; align-items: center; gap: 4px;">
@@ -2938,8 +3003,14 @@
         const saved = gross - paid;
         const el = document.createElement('div');
         el.id = id;
-        el.style.cssText = 'display:flex;align-items:center;gap:6px;margin:6px 0 2px;font-size:12px;font-weight:700;color:#6b21a8;font-family:inherit;';
-        el.innerHTML = `${SVG_ICONS.receipt} Total sin descuento: <strong>${SafeHtml.escape(CurrencyFormatter.format(gross))}</strong>${saved > 0 ? ` <span style="font-weight:500;color:#70647a;">(ahorro ${SafeHtml.escape(CurrencyFormatter.format(saved))})</span>` : ''}`;
+        el.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;box-sizing:border-box;width:100%;margin:10px 0 2px;padding:8px 12px;background:#faf5ff;border:1px solid #f0e6f7;border-radius:8px;font-family:inherit;font-size:12px;';
+        el.innerHTML = `
+            <span style="display:inline-flex;align-items:center;gap:4px;font-weight:700;color:#6b21a8;white-space:nowrap;">${SVG_ICONS.receipt} Total sin descuento</span>
+            <span style="display:inline-flex;align-items:baseline;gap:6px;flex-wrap:wrap;justify-content:flex-end;">
+                <strong style="font-size:13px;color:#16081e;white-space:nowrap;">${SafeHtml.escape(CurrencyFormatter.format(gross))}</strong>
+                ${saved > 0 ? `<span style="font-weight:500;color:#70647a;font-size:11px;white-space:nowrap;">(ahorro ${SafeHtml.escape(CurrencyFormatter.format(saved))})</span>` : ''}
+            </span>
+        `;
 
         const anchor = label ? (label.parentElement || label) : document.getElementById('shopify-detail-info');
         if (anchor && anchor.parentNode) {
