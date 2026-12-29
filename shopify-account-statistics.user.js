@@ -2,7 +2,7 @@
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    https://violentmonkey.github.io/
 // NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
-// @version      2026.12.29.5
+// @version      2026.12.29.6
 // @description  Muestra estadísticas, métricas y fechas exactas (con día de la semana) en las tarjetas de pedidos de Shopify. Refactor SOLID y HTML seguro.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -150,7 +150,8 @@
             pendingSyncCurrent: 0,
             pendingSyncOrderName: '',
             detailPageForcedRefresh: false,
-            lastDashboardStateHash: ''
+            lastDashboardStateHash: '',
+            nextRetryAt: 0
         },
         route: { path: '', detailMatch: null, isDetailPage: false, detailOrderId: null },
         auth: { token: null },
@@ -175,6 +176,7 @@
         resumeSync() {
             this.sync.isSyncCancelled = false;
             this.sync.userStoppedSync = false;
+            this.sync.nextRetryAt = 0;
         },
         resetFilters() {
             Object.assign(this.filter, { mode: 'all', discount: 'all', startDate: '', endDate: '' });
@@ -1773,6 +1775,7 @@
 
     async syncMissingOrderDetails(forceKey = null, forceRun = false) {
         if (AppState.sync.isSyncingDetails || AppState.sync.userStoppedSync || AppState.sync.isAutoLoadingAll) return;
+        if (AppState.sync.nextRetryAt && Date.now() < AppState.sync.nextRetryAt) return;
         const ordersMap = deps.repository.getAll();
         const orderKeys = Object.keys(ordersMap);
 
@@ -1832,6 +1835,7 @@
         };
         if (authHeader) {
             defaultReqHeaders['Authorization'] = authHeader;
+            AppState.sync.nextRetryAt = 0;
         }
 
         Logger.logAnalytics(`🔄 Iniciando sincronización de ${pendingList.length} pedidos pendientes...`);
@@ -1898,6 +1902,7 @@
                                 Logger.logAnalytics(`⚠️ Intento ${currentAttempts}/3 fallido para: ${item.name}. Se reintentará en el próximo ciclo.`);
                             }
                         } else {
+                            AppState.sync.nextRetryAt = Date.now() + 10000;
                             Logger.logAnalytics(`ℹ️ Esperando token de autorización para consultar: ${item.name}`);
                         }
                     }
@@ -1919,6 +1924,9 @@
             if (AppState.sync.userStoppedSync) {
                 AppState.sync.lastDashboardStateHash = '';
             }
+            // Refrescar el panel al terminar: sin esto el badge queda en
+            // «Detalles N/N (100%)» y el botón «Detener» visible indefinidamente.
+            AppController.updateDashboard();
         }
     },
 
