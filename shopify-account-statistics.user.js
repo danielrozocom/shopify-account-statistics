@@ -2,7 +2,7 @@
 // @name         Shopify Account Order Statistics & Analytics
 // @namespace    https://violentmonkey.github.io/
 // NOTA: Subir siempre @version en cada cambio para que Violentmonkey detecte y permita actualizar el script.
-// @version      2026.12.29.6
+// @version      2026.12.29.7
 // @description  Muestra estadísticas, métricas y fechas exactas (con día de la semana) en las tarjetas de pedidos de Shopify. Refactor SOLID y HTML seguro.
 // @author       Daniel Josue Rozo Vargas
 // @match        https://shopify.com/*/account/orders*
@@ -534,8 +534,29 @@
                         max-width: 100% !important;
                         box-sizing: border-box !important;
                     }
+                    #shopify-stat-card-total {
+                        grid-column: 1 / -1 !important;
+                        order: 1 !important;
+                        padding: 10px 12px !important;
+                    }
+                    #shopify-stat-total {
+                        font-size: 22px !important;
+                    }
+                    #shopify-stat-card-orders {
+                        order: 2 !important;
+                    }
+                    #shopify-stat-card-avg {
+                        order: 3 !important;
+                    }
+                    #shopify-stat-card-gross {
+                        order: 4 !important;
+                    }
+                    #shopify-stat-card-savings {
+                        order: 5 !important;
+                    }
                     #shopify-stat-card-topprod {
                         grid-column: 1 / -1;
+                        order: 6 !important;
                     }
                     #shopify-panel-filters {
                         flex-direction: column !important;
@@ -1556,7 +1577,7 @@
 
         const lines = [];
         lines.push(`📅 Periodo Activo: ${p.dateRangeStr || 'Sin fecha'}`);
-        lines.push(`📦 Total Comprado: ${p.quantity} und. en ${p.history.length} pedido(s)`);
+        lines.push(`📦 Total Comprado: ${p.quantity} und. en ${p.history.length} ${p.history.length === 1 ? 'pedido' : 'pedidos'}`);
         lines.push(`--- Histórico de Compras ---`);
 
         p.history.forEach((h, idx) => {
@@ -2106,31 +2127,31 @@
             return `
                 <div style="display: flex; flex-direction: column; gap: 12px; width: 100%;">
                     <div id="shopify-panel-stats" style="display: flex; gap: 14px; flex-wrap: wrap; align-items: center; justify-content: center; width: 100%;">
-                        <div style="min-width: 90px; background: ${brandTint}; border: 1px solid ${brandBorder}; border-radius: 10px; padding: 6px 10px;">
+                        <div id="shopify-stat-card-orders" style="min-width: 90px; background: ${brandTint}; border: 1px solid ${brandBorder}; border-radius: 10px; padding: 6px 10px;">
                             <span style="font-size: 11px; color: ${strongAccent}; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.boxes} Órdenes
                             </span>
                             <span id="shopify-stat-count" style="font-size: 17px; font-weight: 700; color: ${strongAccent};">${count}</span>
                         </div>
-                        <div style="min-width: 140px; background: linear-gradient(135deg, ${accentColor} 0%, ${strongAccent} 100%); border: 1px solid ${accentColor}; border-radius: 10px; padding: 6px 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);">
+                        <div id="shopify-stat-card-total" style="min-width: 140px; background: linear-gradient(135deg, ${accentColor} 0%, ${strongAccent} 100%); border: 1px solid ${accentColor}; border-radius: 10px; padding: 6px 10px; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);">
                             <span style="font-size: 11px; color: #ffffff; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.wallet} Total Gastado
                             </span>
                             <span id="shopify-stat-total" style="font-size: 19px; font-weight: 800; color: #ffffff;">${totalSpentFormatted}</span>
                         </div>
-                        <div style="min-width: 120px; background: #f5f5f5; border: 1px solid #e0e0e0; border-radius: 10px; padding: 6px 10px;">
+                        <div id="shopify-stat-card-gross" style="min-width: 120px; background: #f5f5f5; border: 1px solid #e0e0e0; border-radius: 10px; padding: 6px 10px;">
                             <span style="font-size: 11px; color: #555555; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.receipt} Sin Descuento
                             </span>
                             <span id="shopify-stat-gross" style="font-size: 17px; font-weight: 700; color: #555555;">${totalGrossFormatted}</span>
                         </div>
-                        <div style="min-width: 120px; background: #e9f7ef; border: 1px solid #c8ecd8; border-radius: 10px; padding: 6px 10px;">
+                        <div id="shopify-stat-card-savings" style="min-width: 120px; background: #e9f7ef; border: 1px solid #c8ecd8; border-radius: 10px; padding: 6px 10px;">
                             <span style="font-size: 11px; color: #2e7d32; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.piggy} Total Ahorrado
                             </span>
                             <span id="shopify-stat-savings" style="font-size: 17px; font-weight: 700; color: #2e7d32;">${totalSavingsFormatted}</span>
                         </div>
-                        <div style="min-width: 110px; background: ${brandTint}; border: 1px solid ${brandBorder}; border-radius: 10px; padding: 6px 10px;">
+                        <div id="shopify-stat-card-avg" style="min-width: 110px; background: ${brandTint}; border: 1px solid ${brandBorder}; border-radius: 10px; padding: 6px 10px;">
                             <span style="font-size: 11px; color: ${strongAccent}; display: flex; align-items: center; gap: 4px; font-weight: 700; text-transform: uppercase;">
                                 ${SVG_ICONS.chart} Promedio
                             </span>
@@ -2681,7 +2702,7 @@
                     if (conDescCount > 0 && sinDescCount > 0) {
                         discountChipHtml = `<span style="font-size: 10px; font-weight: 600; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 8px; border-radius: 10px; white-space: nowrap;">🎁 Con desc. ${conDescCount} · Sin desc. ${sinDescCount}</span>`;
                     } else if (conDescCount > 0) {
-                        discountChipHtml = `<span style="font-size: 10px; font-weight: 600; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 8px; border-radius: 10px; white-space: nowrap;">🎁 Con desc. en ${conDescCount} compra(s)</span>`;
+                        discountChipHtml = `<span style="font-size: 10px; font-weight: 600; color: #b45309; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 8px; border-radius: 10px; white-space: nowrap;">🎁 Con desc. en ${conDescCount} ${conDescCount === 1 ? 'compra' : 'compras'}</span>`;
                     } else {
                         discountChipHtml = `<span style="font-size: 10px; font-weight: 600; color: #94a3b8; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 2px 8px; border-radius: 10px; white-space: nowrap;">Sin descuento</span>`;
                     }
@@ -3093,6 +3114,31 @@
     };
 
     const OrderDetailView = {
+    parseNativeAmount(text) {
+        const str = String(text || '');
+        const match = str.match(/\$\s*([\d.,]+)/) || str.match(/^\s*([\d.,]+)\s*$/);
+        if (!match) return 0;
+        const value = parseFloat(match[1].replace(/\./g, '').replace(',', '.'));
+        return Number.isFinite(value) ? value : 0;
+    },
+
+    findNativeTotalAmount() {
+        const leaves = Array.from(document.querySelectorAll('span, p, div, strong, dt, dd, li'));
+        for (const label of leaves) {
+            if (label.children.length !== 0) continue;
+            if (!/^total:?$/i.test((label.textContent || '').trim())) continue;
+            const sibling = label.nextElementSibling;
+            const amount = sibling ? this.parseNativeAmount(sibling.textContent) : 0;
+            if (amount > 0) return amount;
+            const container = label.parentElement;
+            if (container && (container.textContent || '').length < 120) {
+                const containerAmount = this.parseNativeAmount(container.textContent);
+                if (containerAmount > 0) return containerAmount;
+            }
+        }
+        return 0;
+    },
+
     injectOrderDetailWithoutDiscount(order) {
         const id = 'shopify-order-detail-without-discount';
         document.getElementById(id)?.remove();
@@ -3100,16 +3146,20 @@
 
         const candidates = Array.from(document.querySelectorAll('span, p, div, strong, dt, dd, li'));
         const label = candidates.find(node => node.children.length === 0 && /ahorro\s*total/i.test(node.textContent || ''));
-        const nativeMatch = (label?.textContent || '').match(/ahorro\s*total\s*\$?\s*([\d.,]+)/i);
-        const nativeSavings = nativeMatch ? parseFloat(nativeMatch[1].replace(/\./g, '').replace(',', '.')) : 0;
+        const savingsText = label ? `${label.textContent || ''} ${label.parentElement?.textContent || ''}` : '';
+        const nativeMatch = savingsText.match(/ahorro\s*total\s*\$?\s*([\d.,]+)/i);
+        const nativeSavings = nativeMatch ? this.parseNativeAmount(nativeMatch[1]) : 0;
 
-        const paid = Number(order.price) || 0;
+        const nativePaid = this.findNativeTotalAmount();
+        const paid = nativePaid > 0 ? nativePaid : (Number(order.price) || 0);
+        if (paid <= 0) return;
+
         const gross = nativeSavings > 0
             ? (paid + nativeSavings)
             : (Number(order.priceBeforeDiscounts) || (paid + (Number(order.discountAmount) || 0)));
         if (gross <= 0) return;
 
-        const saved = gross - paid;
+        const saved = Math.max(0, gross - paid);
         const el = document.createElement('div');
         el.id = id;
         el.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;box-sizing:border-box;width:100%;margin:10px 0 2px;padding:8px 12px;background:#faf5ff;border:1px solid #f0e6f7;border-radius:8px;font-family:inherit;font-size:12px;';
